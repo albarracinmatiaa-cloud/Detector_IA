@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detector IA</title>
+  <!-- Librerías ligeras CDN para leer PDF y DOCX directamente en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-light: #eef2ff;
+      --accent: #0ea5e9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --ai-high: #ef4444;
+      --ai-high-bg: #fee2e2;
+      --ai-med: #f59e0b;
+      --ai-med-bg: #fef3c7;
+      --human: #10b981;
+      --human-bg: #d1fae5;
+      --shadow: 0 10px 28px -6px rgba(15, 23, 42, 0.07), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--text-main);
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1rem;
+    }
+
+    .nav-tabs {
+      display: flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #0ea5e9;
+    }
+
+    .status-dot.online {
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .status-dot.web {
+      background: #0ea5e9;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+    }
+
+    .hero {
+      text-align: center;
+      padding: 20px 20px 12px;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .hero h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 5px;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 0.91rem;
+      line-height: 1.48;
+    }
+
+    .container {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto 36px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 22px;
+      flex: 1;
+    }
+
+    @media (max-width: 980px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #fafbfe;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn-sm {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-sm:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    /* Apartado dedicado para subir documentos */
+    .upload-dropzone {
+      margin: 12px 16px 0;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .upload-dropzone:hover, .upload-dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .upload-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .upload-icon {
+      font-size: 1.45rem;
+      background: white;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .upload-texts {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .upload-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .upload-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .loaded-file-badge {
+      display: none;
+      margin: 8px 16px 0;
+      padding: 7px 12px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 9px;
+      font-size: 0.79rem;
+      color: #3730a3;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .editor-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 380px;
+    }
+
+    textarea {
+      width: 100%;
+      flex: 1;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 18px 20px;
+      font-size: 0.97rem;
+      line-height: 1.65;
+      color: var(--text-main);
+      background: transparent;
+    }
+
+    textarea::placeholder {
+      color: #94a3b8;
+    }
+
+    .highlighted-view {
+      display: none;
+      padding: 20px;
+      font-size: 0.97rem;
+      line-height: 1.78;
+      overflow-y: auto;
+      max-height: 550px;
+      white-space: pre-wrap;
+    }
+
+    .sent-high {
+      background-color: var(--ai-high-bg);
+      border-bottom: 2px solid var(--ai-high);
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .sent-med {
+      background-color: var(--ai-med-bg);
+      border-bottom: 2px solid var(--ai-med);
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .sent-human {
+      background-color: transparent;
+    }
+
+    .bottom-bar {
+      padding: 13px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #fafbfe;
+    }
+
+    .stats-text {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 12px;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-humanize {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28);
+    }
+
+    .btn-humanize:hover {
+      opacity: 0.92;
+    }
+
+    .btn-humanize:disabled, .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .results-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .results-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .detector-controls-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-group label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .control-group select, .control-group input {
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: white;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 13px;
+      background: #f8fafc;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .donut-wrapper {
+      position: relative;
+      width: 126px;
+      height: 126px;
+      margin-bottom: 8px;
+    }
+
+    .donut-wrapper svg {
+      transform: rotate(-90deg);
+      width: 126px;
+      height: 126px;
+    }
+
+    .donut-bg {
+      fill: none;
+      stroke: #e2e8f0;
+      stroke-width: 13;
+    }
+
+    .donut-progress {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 13;
+      stroke-linecap: round;
+      stroke-dasharray: 408;
+      stroke-dashoffset: 408;
+      transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .donut-percent {
+      font-size: 1.62rem;
+      font-weight: 800;
+    }
+
+    .donut-label {
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .verdict-badge {
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+    }
+
+    .verdict-desc {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      max-width: 420px;
+    }
+
+    .forensic-clues-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 0.79rem;
+      color: #991b1b;
+      display: none;
+    }
+
+    .forensic-clues-box.human-clean {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+
+    .forensic-clues-box ul {
+      margin-top: 5px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.81rem;
+      font-weight: 600;
+    }
+
+    .bar-track {
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.7s ease;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric-card {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 11px;
+      background: #ffffff;
+    }
+
+    .metric-title {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-size: 0.94rem;
+      font-weight: 800;
+    }
+
+    .metric-sub {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .mode-switch {
+      display: none;
+      gap: 5px;
+    }
+
+    .mode-switch button.active {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: #c7d2fe;
+      font-weight: 600;
+    }
+
+    /* Humanizer styles */
+    .engine-banner {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .engine-selects {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .humanized-output-box {
+      flex: 1;
+      min-height: 220px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #fcfdff;
+      font-size: 0.95rem;
+      line-height: 1.72;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      overflow-y: auto;
+      max-height: 350px;
+    }
+
+    .humanized-output-box.empty {
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.88rem;
+    }
+
+    .score-comparison {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .score-pill {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .score-pill span:first-child {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .score-pill span:last-child {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .ollama-help {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #075985;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.79rem;
+      line-height: 1.45;
+    }
+
+    .ollama-help code {
+      background: rgba(7, 89, 133, 0.1);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+
+    .techniques-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tech-tag {
+      font-size: 0.72rem;
+      background: #eef2ff;
+      color: #4338ca;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(79,70,229,0.25);
+      border-radius: 50%;
+      border-top-color: #4f46e5;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+
+    .dev-credit-badge {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .dev-credit-badge span.dev-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+    }
+
+    footer {
+      text-align: center;
+      padding: 14px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">AI</div>
+      <span>Detector IA</span>
+    </div>
+
+    <div class="nav-tabs">
+      <button type="button" class="nav-tab active" id="tabDetector">🔍 Analizar texto</button>
+      <button type="button" class="nav-tab" id="tabSettings">⚙️ Motor Avanzado (PC)</button>
+    </div>
+
+    <div class="header-status">
+      <button type="button" class="status-pill" id="ollamaStatusBtn" title="Haz clic para ver opciones de motor">
+        <span class="status-dot web" id="ollamaDot"></span>
+        <span id="ollamaStatusText">Motor Web Listo</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>Análisis de Autoría de Textos</h1>
+    <p>Sube documentos (PDF, Word DOCX, TXT, Markdown) o pega tu texto para estimar la probabilidad de que haya sido generado por inteligencia artificial.</p>
+  </section>
+
+  <main class="container">
+    <!-- Left Panel: Document Uploader + Shared Text Editor -->
+    <section class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button type="button" class="btn-sm" id="btnPaste">📋 Pegar</button>
+          <button type="button" class="btn-sm" id="btnTriggerUpload">📂 Subir Documento</button>
+          <button type="button" class="btn-sm" id="btnSampleAI">🤖 Ejemplo IA Sutil</button>
+          <button type="button" class="btn-sm" id="btnSampleHuman">✍️ Ejemplo Humano</button>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="mode-switch" id="modeSwitch">
+            <button type="button" class="btn-sm active" id="btnModeEdit">Editar</button>
+            <button type="button" class="btn-sm" id="btnModeHighlight">Resaltado</button>
+          </div>
+          <button type="button" class="btn-sm" id="btnClear">🗑️ Limpiar</button>
+        </div>
+      </div>
+
+      <!-- Apartado dedicado de carga de documentos -->
+      <div class="upload-dropzone" id="uploadDropzone">
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.csv,.rtf" hidden />
+        <div class="upload-info">
+          <div class="upload-icon">📄</div>
+          <div class="upload-texts">
+            <span class="upload-title">Arrastra y suelta un documento aquí o haz clic para examinar</span>
+            <span class="upload-sub">Soporta PDF (.pdf), Word (.docx), Texto (.txt) y Markdown (.md) · Procesamiento en navegador</span>
+          </div>
+        </div>
+        <button type="button" class="btn-sm" style="background:white; font-weight:600; color:var(--primary); border-color:#c7d2fe;">
+          Seleccionar archivo
+        </button>
+      </div>
+
+      <div class="loaded-file-badge" id="loadedFileBadge">
+        <span id="loadedFileName">📎 Documento cargado: archivo.pdf</span>
+        <button type="button" class="btn-sm" id="btnRemoveFile" style="padding:2px 8px; font-size:0.74rem;">✕ Quitar</button>
+      </div>
+
+      <div class="editor-wrapper">
+        <textarea id="inputText" placeholder="Escribe, pega o sube un documento arriba para analizarlo (sin límite de palabras)..."></textarea>
+        <div id="highlightedView" class="highlighted-view"></div>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="stats-text">
+          <span id="wordCount">0 palabras (∞)</span>
+          <span id="charCount">0 caracteres</span>
+          <span id="sentenceCount">0 oraciones</span>
+        </div>
+        <div class="action-buttons">
+          <button type="button" class="btn-primary" id="btnAnalyze">
+            <span>🔍 Analizar texto</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Panel A: Detector Results -->
+    <section class="card" id="panelDetector">
+      <div class="results-header">
+        <span>Informe de Análisis de Autoría</span>
+        <button type="button" class="btn-sm" id="btnExportReport" style="display:none;">⬇️ Informe</button>
+      </div>
+
+      <div class="results-body">
+        <div class="detector-controls-grid">
+          <div class="control-group">
+            <label for="detectorEngineSelect">Arquitectura de Auditoría</label>
+            <select id="detectorEngineSelect">
+              <option value="auto" selected>Automático (Motor Web + Ollama si está activo)</option>
+              <option value="forensic">Análisis Estilométrico (100% Web)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="rigorLevel">Sensibilidad / Rigor</label>
+            <select id="rigorLevel">
+              <option value="strict" selected>Riguroso (alta sensibilidad)</option>
+              <option value="balanced">Equilibrado (Estándar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="gauge-box">
+          <div class="donut-wrapper">
+            <svg viewBox="0 0 150 150">
+              <circle class="donut-bg" cx="75" cy="75" r="65"></circle>
+              <circle class="donut-progress" id="donutCircle" cx="75" cy="75" r="65"></circle>
+            </svg>
+            <div class="donut-center">
+              <span class="donut-percent" id="scorePercent">--%</span>
+              <span class="donut-label">Prob. IA</span>
+            </div>
+          </div>
+          <div class="verdict-badge" id="verdictBadge" style="background:#e2e8f0; color:#475569;">Esperando texto</div>
+          <p class="verdict-desc" id="verdictDesc">Sube un documento o pega el texto y pulsa "Analizar texto".</p>
+        </div>
+
+        <div class="forensic-clues-box" id="forensicCluesBox">
+          <strong id="cluesTitle">Huellas de IA detectadas:</strong>
+          <ul id="cluesList"></ul>
+        </div>
+
+        <div class="breakdown">
+          <div class="bar-row">
+            <div class="bar-labels">
+              <span style="color: var(--ai-high);">Generado por IA</span>
+              <span id="lblAiPct">0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="barAi" style="width: 0%; background: var(--ai-high);"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-labels">
+              <span style="color: var(--ai-med);">Mixto / Parafraseado</span>
+              <span id="lblMixPct">0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="barMix" style="width: 0%; background: var(--ai-med);"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-labels">
+              <span style="color: var(--human);">Escrito por Humano</span>
+              <span id="lblHumanPct">0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="barHuman" style="width: 0%; background: var(--human);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-title">Burstiness & Varianza Silábica</div>
+            <div class="metric-val" id="metricBurstiness">--</div>
+            <div class="metric-sub" id="subBurstiness">Regularidad rítmica entre frases</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Predictibilidad Token / Función</div>
+            <div class="metric-val" id="metricPerplexity">--</div>
+            <div class="metric-sub" id="subPerplexity">Distribución gramatical LLM</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Simetría Cláusula & Pasivas</div>
+            <div class="metric-val" id="metricMarkers">--</div>
+            <div class="metric-sub" id="subMarkers">Construcciones sintácticas IA</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-title">Neutralidad Enciclopédica / RLHF</div>
+            <div class="metric-val" id="metricTrigrams">--</div>
+            <div class="metric-sub" id="subTrigrams">Tono expositivo sin huella personal</div>
+          </div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item"><span class="dot" style="background: var(--ai-high);"></span> Alta prob. IA (≥62%)</div>
+          <div class="legend-item"><span class="dot" style="background: var(--ai-med);"></span> Sospecha / Mixto (40–61%)</div>
+          <div class="legend-item"><span class="dot" style="background: var(--human);"></span> Redacción humana</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Panel C: Optional Ollama Local Acceleration -->
+    <section class="card" id="panelSettings" style="display:none;">
+      <div class="results-header">
+        <span>⚙️ Aceleración Neuronal Opcional (Ollama en PC)</span>
+        <button type="button" class="btn-sm" id="btnTestOllama">🔄 Detectar Ollama</button>
+      </div>
+
+      <div class="results-body">
+        <div class="ollama-help">
+          <strong>Funciona para todos sin instalar nada:</strong><br>
+          Esta herramienta ya opera al 100 % directamente en el navegador de cualquier celular o computadora mediante su motor estilométrico integrado.<br><br>
+          <strong>Opcional (solo si usas Ollama en tu PC Windows 11):</strong><br>
+          Si ejecutas <code>setx OLLAMA_ORIGINS "*"</code> y tienes Ollama abierto en tu computadora, la página lo detectará automáticamente para sumar un modelo de lenguaje local como segunda capa.
+        </div>
+
+        <div class="control-group">
+          <label for="ollamaUrlInput">Endpoint Local (Opcional)</label>
+          <input type="text" id="ollamaUrlInput" value="http://localhost:11434" />
+        </div>
+
+        <div class="control-group">
+          <label for="ollamaTemperature">Temperatura Creativa (Si usas Ollama): <span id="tempVal">0.94</span></label>
+          <input type="range" id="ollamaTemperature" min="0.6" max="1.25" step="0.02" value="0.94" />
+        </div>
+
+        <div id="ollamaDiagLog" style="font-size:0.82rem; color:var(--text-muted); background:#f8fafc; padding:12px; border-radius:10px; border:1px solid var(--border);">
+          Estado: Motor Web activo y listo para usar.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    100% Privado · Procesamiento directo en tu navegador (PDF / DOCX / TXT / MD) · Análisis de autoría de textos.
+  </footer>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const inputText = document.getElementById('inputText');
+    const highlightedView = document.getElementById('highlightedView');
+    const wordCountEl = document.getElementById('wordCount');
+    const charCountEl = document.getElementById('charCount');
+    const sentenceCountEl = document.getElementById('sentenceCount');
+    const btnAnalyze = document.getElementById('btnAnalyze');
+    const modeSwitch = document.getElementById('modeSwitch');
+    const btnModeEdit = document.getElementById('btnModeEdit');
+    const btnModeHighlight = document.getElementById('btnModeHighlight');
+    const btnExportReport = document.getElementById('btnExportReport');
+
+    const uploadDropzone = document.getElementById('uploadDropzone');
+    const fileInput = document.getElementById('fileInput');
+    const loadedFileBadge = document.getElementById('loadedFileBadge');
+    const loadedFileName = document.getElementById('loadedFileName');
+
+    const tabDetector = document.getElementById('tabDetector');
+    const tabSettings = document.getElementById('tabSettings');
+    const panelDetector = document.getElementById('panelDetector');
+    const panelSettings = document.getElementById('panelSettings');
+
+
+    const ollamaDot = document.getElementById('ollamaDot');
+    const ollamaStatusText = document.getElementById('ollamaStatusText');
+    const ollamaUrlInput = document.getElementById('ollamaUrlInput');
+    const ollamaModelSelect = document.getElementById('ollamaModelSelect');
+    const ollamaTemperature = document.getElementById('ollamaTemperature');
+    const tempVal = document.getElementById('tempVal');
+    const ollamaDiagLog = document.getElementById('ollamaDiagLog');
+
+    let isOllamaOnline = false;
+    let lastAnalysisReport = null;
+    let currentLoadedDocName = '';
+
+    ollamaTemperature.addEventListener('input', () => {
+      tempVal.textContent = ollamaTemperature.value;
+    });
+
+    function switchRightPanel(panel) {
+      [tabDetector, tabSettings].forEach(t => t.classList.remove('active'));
+      [panelDetector, panelSettings].forEach(p => p.style.display = 'none');
+
+      if (panel === 'detector') {
+        tabDetector.classList.add('active');
+        panelDetector.style.display = 'flex';
+      } else {
+        tabSettings.classList.add('active');
+        panelSettings.style.display = 'flex';
+      }
+    }
+
+    tabDetector.addEventListener('click', () => switchRightPanel('detector'));
+    tabSettings.addEventListener('click', () => switchRightPanel('settings'));
+    document.getElementById('ollamaStatusBtn').addEventListener('click', () => {
+      checkOllamaConnection();
+      switchRightPanel('settings');
+    });
+
+    // =========================================================================
+    // APARTADO DE CARGA Y EXTRACCIÓN DE DOCUMENTOS (PDF, DOCX, TXT, MD)
+    // =========================================================================
+    uploadDropzone.addEventListener('click', () => fileInput.click());
+    document.getElementById('btnTriggerUpload').addEventListener('click', () => fileInput.click());
+
+    uploadDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadDropzone.classList.add('dragover');
+    });
+
+    uploadDropzone.addEventListener('dragleave', () => {
+      uploadDropzone.classList.remove('dragover');
+    });
+
+    uploadDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadDropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        processUploadedFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        processUploadedFile(e.target.files[0]);
+      }
+    });
+
+    document.getElementById('btnRemoveFile').addEventListener('click', () => {
+      fileInput.value = '';
+      currentLoadedDocName = '';
+      loadedFileBadge.style.display = 'none';
+    });
+
+    async function extractPdfText(arrayBuffer) {
+      if (!window.pdfjsLib) {
+        throw new Error('No se pudo cargar el lector de PDF. Verifica tu conexión o pega el texto directamente.');
+      }
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const pagesText = [];
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        const strings = content.items.map(item => item.str);
+        pagesText.push(strings.join(' ').replace(/\s{2,}/g, ' ').trim());
+      }
+      return pagesText.join('\n\n');
+    }
+
+    async function extractDocxText(arrayBuffer) {
+      if (!window.mammoth) {
+        throw new Error('No se pudo cargar el lector de Word (.docx).');
+      }
+      const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+      return result.value.trim();
+    }
+
+    async function processUploadedFile(file) {
+      const name = file.name;
+      const ext = name.split('.').pop().toLowerCase();
+      currentLoadedDocName = name;
+
+      loadedFileBadge.style.display = 'flex';
+      loadedFileName.textContent = '⏳ Extrayendo texto de: ' + name + '...';
+
+      try {
+        let extracted = '';
+        if (ext === 'pdf') {
+          const buffer = await file.arrayBuffer();
+          extracted = await extractPdfText(buffer);
+        } else if (ext === 'docx') {
+          const buffer = await file.arrayBuffer();
+          extracted = await extractDocxText(buffer);
+        } else {
+          extracted = await file.text();
+        }
+
+        if (!extracted || extracted.trim().length === 0) {
+          throw new Error('El documento no contiene texto seleccionable (puede ser un PDF escaneado como imagen).');
+        }
+
+        inputText.value = extracted.trim();
+        setViewMode('edit');
+        updateCounters();
+        const wCount = getWords(extracted).length;
+        loadedFileName.textContent = '📎 Documento cargado: ' + name + ' (' + wCount + ' palabras)';
+      } catch (err) {
+        loadedFileBadge.style.display = 'none';
+        alert('No se pudo leer el documento: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // DETECCIÓN SILENCIOSA DE OLLAMA LOCAL (SIN ALERTAS NEGATIVAS PARA VISITANTES)
+    // =========================================================================
+    async function checkOllamaConnection() {
+      const baseUrl = ollamaUrlInput.value.trim().replace(/\/$/, '');
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const resp = await fetch(baseUrl + '/api/tags', { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const models = data.models || [];
+
+        isOllamaOnline = true;
+        ollamaDot.className = 'status-dot online';
+        ollamaStatusText.textContent = 'Web + Ollama (' + models.length + ')';
+
+        if (models.length > 0) {
+          ollamaModelSelect.innerHTML = models.map(m =>
+            '<option value="' + m.name + '">' + m.name + '</option>'
+          ).join('');
+        }
+
+        ollamaDiagLog.innerHTML = '<strong style="color:#047857;">✓ Ollama local detectado en tu PC.</strong><br>Modelos disponibles: ' +
+          (models.length ? models.map(m => m.name).join(', ') : 'Ninguno descargado aún.');
+      } catch (err) {
+        isOllamaOnline = false;
+        ollamaDot.className = 'status-dot web';
+        ollamaStatusText.textContent = 'Motor Web Listo';
+        ollamaDiagLog.innerHTML = '<strong style="color:#0369a1;">✓ Modo Web Autónomo Activo.</strong><br>' +
+          'El detector funciona al 100 % en el navegador sin necesidad de instalar programas adicionales.';
+      }
+    }
+
+    document.getElementById('btnTestOllama').addEventListener('click', checkOllamaConnection);
+    window.addEventListener('DOMContentLoaded', checkOllamaConnection);
+
+    // =========================================================================
+    // DICCIONARIOS Y UTILIDADES LINGÜÍSTICAS
+    // =========================================================================
+    const STRONG_AI_PHRASES = [
+      'en el mundo actual', 'hoy en día', 'es importante destacar', 'es fundamental destacar',
+      'cabe señalar', 'cabe destacar', 'en última instancia', 'desempeña un papel fundamental',
+      'desempeña un papel crucial', 'juega un papel crucial', 'juega un papel fundamental',
+      'de manera significativa', 'de forma integral', 'en este sentido', 'de esta manera',
+      'de este modo', 'resulta fundamental', 'resulta esencial', 'en el ámbito de',
+      'a lo largo de la historia', 'en resumen', 'en conclusión', 'en definitiva',
+      'por consiguiente', 'no obstante', 'asimismo', 'por otro lado', 'por otra parte',
+      'además, es importante', 'podemos concluir que', 'en pocas palabras', 'a grandes rasgos',
+      'sin lugar a dudas', 'un aspecto clave', 'un punto crucial', 'diversos sectores',
+      'amplia gama de', 'en constante evolución', 'panorama actual', 'escenario actual',
+      'abordar los desafíos', 'enfrentar los retos', 'garantizar la transparencia',
+      'promover el desarrollo', 'fomentar la innovación', 'en aras de', 'con el objetivo de',
+      'a fin de garantizar', 'es crucial recordar', 'vale la pena mencionar',
+      'como se mencionó anteriormente', 'se caracteriza por', 'se define como', 'se refiere a',
+      'constituye un', 'representa un', 'permite identificar', 'facilita la comprensión',
+      'brinda herramientas', 'ofrece un marco', 'a través de la', 'mediante el uso de',
+      'en relación con', 'con respecto a', 'furthermore', 'moreover', 'in conclusion',
+      'it is important to note', 'delve into', 'tapestry', 'testament to',
+      "in today's fast-paced world", 'pivotal role', 'paramount', 'comprehensive overview'
+    ];
+
+    const AI_SENTENCE_OPENERS = /^(además|asimismo|por otro lado|por otra parte|sin embargo|no obstante|en conclusión|en resumen|en definitiva|por consiguiente|en este sentido|de esta manera|de este modo|en primer lugar|en segundo lugar|en tercer lugar|finalmente|por último|cabe señalar|es importante|resulta fundamental|hoy en día|en el mundo actual|este enfoque|esta perspectiva|dicho proceso|este fenómeno|el análisis de|la implementación de|el desarrollo de|la comprensión de|a través de|mediante el|furthermore|moreover|however|additionally|consequently|therefore|in summary|in conclusion)\b/i;
+
+    const RLHF_LEXICON = new Set([
+      'crucial', 'fundamental', 'integral', 'significativo', 'significativa', 'significativos',
+      'optimizar', 'implementar', 'implementación', 'fomentar', 'garantizar', 'abordar',
+      'potenciar', 'impulsar', 'facilitar', 'mitigar', 'salvaguardar', 'promover',
+      'panorama', 'ámbito', 'entorno', 'paradigma', 'sinergia', 'resiliencia',
+      'eficiencia', 'eficacia', 'sostenible', 'sostenibilidad', 'equidad', 'transparencia',
+      'innovación', 'transformación', 'evolución', 'complejidad', 'multifacético',
+      'holístico', 'exhaustivo', 'primordial', 'indispensable', 'invaluable', 'destacar',
+      'constituye', 'representa', 'evidencia', 'evidenciar', 'establecer', 'proporcionar',
+      'brindar', 'otorgar', 'vincular', 'articular', 'consolidar', 'fortalecer', 'dimensión',
+      'dimensiones', 'perspectiva', 'perspectivas', 'enfoque', 'enfoques', 'mecanismo',
+      'mecanismos', 'dinámica', 'dinámicas', 'factor', 'factores', 'elemento', 'elementos',
+      'proceso', 'procesos', 'estructura', 'estructuras', 'sistema', 'sistemas', 'impacto',
+      'relevancia', 'pertinencia', 'coherencia', 'rigor', 'viabilidad', 'alcance', 'implicaciones'
+    ]);
+
+    const FUNCTION_WORDS = new Set([
+      'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a',
+      'en', 'con', 'por', 'para', 'sin', 'sobre', 'entre', 'hacia', 'desde', 'durante',
+      'que', 'cual', 'quien', 'cuyo', 'donde', 'cuando', 'como', 'si', 'porque', 'aunque',
+      'y', 'e', 'o', 'u', 'ni', 'pero', 'sino', 'mas', 'es', 'son', 'fue', 'fueron',
+      'ha', 'han', 'había', 'se', 'su', 'sus', 'este', 'esta', 'estos', 'estas', 'ese', 'esa'
+    ]);
+
+    function getSentences(text) {
+      return text
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    function getWords(text) {
+      return text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s'-]/gu, '')
+        .split(/\s+/)
+        .filter(w => w.length > 0);
+    }
+
+    function countSyllablesApprox(word) {
+      const clean = word.toLowerCase().replace(/[^a-záéíóúüñ]/g, '');
+      if (!clean) return 0;
+      const groups = clean.match(/[aeiouáéíóúü]+/g);
+      return groups ? groups.length : 1;
+    }
+
+    function computeLexicalChangePct(originalText, newText) {
+      const origWords = new Set(getWords(originalText).filter(w => !FUNCTION_WORDS.has(w)));
+      const newWords = new Set(getWords(newText).filter(w => !FUNCTION_WORDS.has(w)));
+      if (origWords.size === 0) return 0;
+      let unchanged = 0;
+      origWords.forEach(w => { if (newWords.has(w)) unchanged++; });
+      const changedPct = Math.round(((origWords.size - unchanged) / origWords.size) * 100);
+      return Math.max(0, Math.min(100, changedPct));
+    }
+
+    function updateCounters() {
+      const text = inputText.value;
+      const words = getWords(text);
+      const sentences = getSentences(text);
+      wordCountEl.textContent = words.length + ' palabras (∞)';
+      charCountEl.textContent = text.length + ' caracteres';
+      sentenceCountEl.textContent = sentences.length + ' oraciones';
+    }
+
+    inputText.addEventListener('input', updateCounters);
+
+    function setViewMode(mode) {
+      if (mode === 'edit') {
+        inputText.style.display = 'block';
+        highlightedView.style.display = 'none';
+        btnModeEdit.classList.add('active');
+        btnModeHighlight.classList.remove('active');
+      } else {
+        inputText.style.display = 'none';
+        highlightedView.style.display = 'block';
+        btnModeHighlight.classList.add('active');
+        btnModeEdit.classList.remove('active');
+      }
+    }
+
+    btnModeEdit.addEventListener('click', () => setViewMode('edit'));
+    btnModeHighlight.addEventListener('click', () => setViewMode('highlight'));
+
+    document.getElementById('btnPaste').addEventListener('click', async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        inputText.value = clip;
+        setViewMode('edit');
+        updateCounters();
+      } catch (err) {
+        inputText.focus();
+        alert('Haz clic en el cuadro de texto y presiona Ctrl+V.');
+      }
+    });
+
+    document.getElementById('btnClear').addEventListener('click', () => {
+      inputText.value = '';
+      highlightedView.innerHTML = '';
+      fileInput.value = '';
+      currentLoadedDocName = '';
+      loadedFileBadge.style.display = 'none';
+      modeSwitch.style.display = 'none';
+      btnExportReport.style.display = 'none';
+      document.getElementById('forensicCluesBox').style.display = 'none';
+      setViewMode('edit');
+      updateCounters();
+      resetDashboard();
+    });
+
+    document.getElementById('btnSampleAI').addEventListener('click', () => {
+      inputText.value = 'La prevención situacional del delito parte de una premisa operativa concreta: reducir las oportunidades inmediatas en el entorno físico disminuye la probabilidad de comisión delictiva sin depender exclusivamente de la sanción penal posterior. Este enfoque desplaza el eje de análisis desde la motivación individual del infractor hacia las condiciones espaciales y temporales que facilitan el hecho. A través de intervenciones específicas sobre el diseño urbano, la iluminación estratégica y la vigilancia natural, las instituciones locales logran modificar la percepción de riesgo del potencial agresor. De este modo, la gestión del espacio público se consolida como un mecanismo técnico de control social preventivo que articula seguridad ciudadana y planificación territorial.';
+      setViewMode('edit');
+      updateCounters();
+    });
+
+    document.getElementById('btnSampleHuman').addEventListener('click', () => {
+      inputText.value = 'Ayer intenté arreglar la cafetera vieja antes de salir a clase y, honestamente, fue un desastre total. Pensé que solo era cuestión de limpiar el filtro, pero cuando la encendí empezó a hacer un ruido rarísimo, como si tuviera piedras adentro. Al final me tocó salir corriendo sin café, bajo una llovizna helada que me empapó los zapatos. ¿Por qué siempre se dañan las cosas justo cuando uno tiene más prisa? Al menos llegué cinco minutos antes de que cerraran la puerta del aula.';
+      setViewMode('edit');
+      updateCounters();
+    });
+
+    function resetDashboard() {
+      document.getElementById('scorePercent').textContent = '--%';
+      const circle = document.getElementById('donutCircle');
+      circle.style.strokeDashoffset = 408;
+      circle.style.stroke = '#4f46e5';
+      const badge = document.getElementById('verdictBadge');
+      badge.textContent = 'Esperando texto';
+      badge.style.background = '#e2e8f0';
+      badge.style.color = '#475569';
+      document.getElementById('verdictDesc').textContent = 'Sube un documento o pega el texto y pulsa "Analizar texto".';
+      ['Ai', 'Mix', 'Human'].forEach(k => {
+        document.getElementById('lbl' + k + 'Pct').textContent = '0%';
+        document.getElementById('bar' + k).style.width = '0%';
+      });
+      document.getElementById('metricBurstiness').textContent = '--';
+      document.getElementById('metricPerplexity').textContent = '--';
+      document.getElementById('metricMarkers').textContent = '--';
+      document.getElementById('metricTrigrams').textContent = '--';
+    }
+
+    // =========================================================================
+    // MOTOR DE ANÁLISIS ESTILOMÉTRICO
+    // =========================================================================
+    function analyzeTextForensicRigorous(text, rigorMode) {
+      const words = getWords(text);
+      const sentences = getSentences(text);
+      const lowerText = text.toLowerCase();
+      const clues = [];
+      const isStrict = rigorMode === 'strict';
+
+      const sentLengths = sentences.map(s => getWords(s).length).filter(len => len > 0);
+      const meanLen = sentLengths.reduce((a, b) => a + b, 0) / (sentLengths.length || 1);
+      const variance = sentLengths.reduce((acc, len) => acc + Math.pow(len - meanLen, 2), 0) / (sentLengths.length || 1);
+      const stdDev = Math.sqrt(variance);
+      const burstinessRatio = meanLen > 0 ? (stdDev / meanLen) : 0;
+
+      const syllablesPerWord = words.map(countSyllablesApprox);
+      const avgSyllables = syllablesPerWord.reduce((a, b) => a + b, 0) / (syllablesPerWord.length || 1);
+
+      const freq = {};
+      let funcWordCount = 0;
+      words.forEach(w => {
+        freq[w] = (freq[w] || 0) + 1;
+        if (FUNCTION_WORDS.has(w)) funcWordCount++;
+      });
+      const uniqueCount = Object.keys(freq).length;
+      const ttr = words.length > 0 ? uniqueCount / words.length : 0;
+      const funcRatio = words.length > 0 ? funcWordCount / words.length : 0;
+
+      let shannonEntropy = 0;
+      if (words.length > 0) {
+        Object.values(freq).forEach(count => {
+          const p = count / words.length;
+          shannonEntropy -= p * Math.log2(p);
+        });
+      }
+      const maxEntropy = words.length > 1 ? Math.log2(words.length) : 1;
+      const normEntropy = shannonEntropy / maxEntropy;
+
+      let phraseHits = 0;
+      const matchedPhrases = [];
+      STRONG_AI_PHRASES.forEach(phrase => {
+        const regex = new RegExp('\\b' + phrase + '\\b', 'gi');
+        const matches = lowerText.match(regex);
+        if (matches) {
+          phraseHits += matches.length;
+          if (matchedPhrases.length < 4) matchedPhrases.push('"' + matches[0] + '"');
+        }
+      });
+
+      let rlhfWordHits = 0;
+      words.forEach(w => {
+        if (RLHF_LEXICON.has(w)) rlhfWordHits++;
+      });
+      const rlhfDensity = words.length > 0 ? (rlhfWordHits / words.length) : 0;
+
+      const nominalizations = words.filter(w => /(ción|sión|miento|idad|ización|ancia|encia|tion|ment|ness|ity)$/.test(w)).length;
+      const nominalDensity = words.length > 0 ? (nominalizations / words.length) : 0;
+
+      const passiveSeMatches = (lowerText.match(/\bse\s+(caracteriza|define|refiere|consolida|establece|evidencia|observa|analiza|presenta|encuentra|considera|denomina|traduce|articula|manifiesta|produce|genera|requiere|permite)\b/g) || []).length;
+      const colonExplanations = (text.match(/[^:\n]{15,}: [a-záéíóúñ]/g) || []).length;
+      const gerundClauses = (lowerText.match(/,\s*(permitiendo|garantizando|asegurando|fomentando|generando|contribuyendo|facilitando|promoviendo|reduciendo|evitando|logrando)\b/g) || []).length;
+      const boldBulletPattern = /(?:^|\n)\s*(?:[-*•]|\d+\.)\s*(?:\*\*[^*]+\*\*|[A-ZÁÉÍÓÚÑ][^.:\n]{2,40}:)/g;
+      const boldBulletsCount = (text.match(boldBulletPattern) || []).length;
+
+      const hasCitations = /\(\s*[A-ZÁÉÍÓÚÑa-záéíóúñ]+,?\s*\d{4}/.test(text) || /\[\d+\]/.test(text);
+      const hasHumanVoice = /\b(yo|me|mi|mis|nosotros|nosotras|nuestro|nuestra|ayer|honestamente|la verdad|creo que|pienso que|sostengo|considero|observamos|hallamos|me tocó|conviene|preguntarse|basta con)\b/i.test(lowerText);
+      const humanPunctuation = (text.match(/[¿?¡!—()]/g) || []).length;
+      const shortPunchySentences = sentLengths.filter(l => l >= 3 && l <= 9).length;
+
+      const sentenceResults = sentences.map(sentence => {
+        const sWords = getWords(sentence);
+        const sLower = sentence.toLowerCase();
+        let sScore = isStrict ? 62 : 54;
+
+        if (sWords.length >= 15 && sWords.length <= 32) sScore += 16;
+        else if (sWords.length >= 11 && sWords.length <= 14) sScore += 8;
+        else if (sWords.length <= 9) sScore -= 24;
+        else if (sWords.length >= 36) sScore -= 14;
+
+        if (AI_SENTENCE_OPENERS.test(sentence)) sScore += 22;
+
+        let localPhrases = 0;
+        STRONG_AI_PHRASES.forEach(p => {
+          if (new RegExp('\\b' + p + '\\b', 'i').test(sLower)) localPhrases++;
+        });
+        sScore += localPhrases * 20;
+
+        const localRlhf = sWords.filter(w => RLHF_LEXICON.has(w)).length;
+        sScore += localRlhf * 9;
+
+        const localNom = sWords.filter(w => /(ción|sión|miento|idad|ización|ancia|encia|tion|ment|ness)$/.test(w)).length;
+        if (sWords.length > 0 && (localNom / sWords.length) >= 0.13) sScore += 14;
+
+        if (/\bse\s+[a-záéíóúñ]{4,}(a|e|an|en)\b/i.test(sLower)) sScore += 10;
+        if (/:\s+[a-záéíóúñ]/.test(sentence)) sScore += 14;
+        if (/,\s*(lo que|lo cual|permitiendo|garantizando|asegurando|fomentando|generando|contribuyendo|facilitando|reduciendo|logrando)\b/i.test(sLower)) {
+          sScore += 16;
+        }
+        if (/^(?:[-*•]|\d+\.)\s*(?:\*\*[^*]+\*\*|[A-ZÁÉÍÓÚÑ][^.:\n]{2,35}:)/.test(sentence)) {
+          sScore += 24;
+        }
+
+        if (/[¿?¡!—]/.test(sentence)) sScore -= 26;
+        if (/\b(yo|me|mi|nosotros|nuestro|ayer|honestamente|la verdad|creo que|sostengo|me tocó|conviene|basta con)\b/i.test(sLower)) sScore -= 28;
+        if (/\(\s*[A-ZÁÉÍÓÚÑa-záéíóúñ]+,?\s*\d{4}/.test(sentence)) sScore -= 14;
+
+        sScore = Math.max(3, Math.min(99, Math.round(sScore)));
+        return { text: sentence, aiProb: sScore };
+      });
+
+      const sortedScores = [...sentenceResults.map(s => s.aiProb)].sort((a, b) => b - a);
+      const topHalfCount = Math.max(1, Math.ceil(sortedScores.length * 0.65));
+      const topAvg = sortedScores.slice(0, topHalfCount).reduce((a, b) => a + b, 0) / topHalfCount;
+      const fullAvg = sortedScores.reduce((a, b) => a + b, 0) / (sortedScores.length || 1);
+      let globalScore = (fullAvg * 0.45) + (topAvg * 0.55);
+
+      if (sentences.length >= 2) {
+        if (burstinessRatio < 0.36) {
+          globalScore += isStrict ? 16 : 12;
+          clues.push('Cadencia rítmica uniforme entre oraciones (Burstiness: ' + burstinessRatio.toFixed(2) + ').');
+        } else if (burstinessRatio > 0.52 && shortPunchySentences >= 1) {
+          globalScore -= 20;
+        }
+      }
+
+      if (words.length >= 25 && avgSyllables >= 2.24 && funcRatio >= 0.38 && funcRatio <= 0.54) {
+        globalScore += isStrict ? 10 : 6;
+        clues.push('Distribución silábica (' + avgSyllables.toFixed(2) + ' síl/pal) y palabras funcionales (' + (funcRatio * 100).toFixed(0) + '%) alineadas al perfil LLM.');
+      }
+
+      if (phraseHits >= 1) {
+        globalScore += Math.min(20, phraseHits * 6);
+        clues.push('Fórmulas discursivas características de LLM: ' + matchedPhrases.join(', ') + '.');
+      }
+
+      if (rlhfDensity >= 0.045) {
+        globalScore += isStrict ? 14 : 10;
+        clues.push('Alta densidad de léxico conceptual RLHF (' + (rlhfDensity * 100).toFixed(1) + '%).');
+      }
+
+      if (nominalDensity >= 0.11) {
+        globalScore += isStrict ? 12 : 8;
+        clues.push('Sustantivación abstracta elevada (' + (nominalDensity * 100).toFixed(1) + '%).');
+      }
+
+      const syntaxHits = passiveSeMatches + colonExplanations + gerundClauses + boldBulletsCount;
+      if (syntaxHits >= 2) {
+        globalScore += Math.min(18, syntaxHits * 5);
+        clues.push('Estructuras sintácticas enciclopédicas (' + syntaxHits + ' patrones detectados).');
+      }
+
+      if (words.length >= 40 && !hasHumanVoice && !hasCitations && humanPunctuation === 0) {
+        globalScore += isStrict ? 12 : 7;
+        clues.push('Prosa impersonal sin postura de autor ni marcas expresivas.');
+      }
+
+      if (hasHumanVoice) globalScore -= 22;
+      if (hasCitations) globalScore -= 12;
+      if (humanPunctuation >= 2) globalScore -= 18;
+
+      const aiPct = Math.max(2, Math.min(99, Math.round(globalScore)));
+      const remaining = 100 - aiPct;
+      const mixPct = aiPct > 25 && aiPct < 88 ? Math.round(remaining * 0.32) : Math.round(remaining * 0.10);
+      const humanPct = Math.max(0, 100 - aiPct - mixPct);
+
+      return {
+        aiPct,
+        mixPct,
+        humanPct,
+        burstinessRatio: burstinessRatio.toFixed(2),
+        stdDev: stdDev.toFixed(1),
+        avgSyllables: avgSyllables.toFixed(2),
+        funcRatio: (funcRatio * 100).toFixed(0),
+        ttr: (ttr * 100).toFixed(1),
+        normEntropy: (normEntropy * 100).toFixed(1),
+        markerHits: phraseHits + syntaxHits,
+        nominalRate: (nominalDensity * 100).toFixed(1),
+        rlhfRate: (rlhfDensity * 100).toFixed(1),
+        wordCount: words.length,
+        sentenceCount: sentences.length,
+        sentenceResults,
+        clues,
+        judgeUsed: false,
+        judgeReason: ''
+      };
+    }
+
+    async function evaluateWithOllamaJudge(text, rigorMode) {
+      const baseUrl = ollamaUrlInput.value.trim().replace(/\/$/, '');
+      const model = ollamaModelSelect.value;
+      const isStrict = rigorMode === 'strict';
+
+      const judgePrompt = `Eres un auditor especializado en detección de texto generado por IA, calibrado con rigor ${isStrict ? 'ESTRICTO' : 'ESTÁNDAR'}.
+Evalúa si el texto fue generado por un LLM basándote en predictibilidad token a token, simetría argumentativa perfecta y ausencia de voz humana auténtica.
+Responde ÚNICAMENTE con un JSON válido (sin markdown):
+{"ai_probability": 92, "reason": "Explicación técnica en español de máximo 20 palabras"}`;
+
+      const resp = await fetch(baseUrl + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: model,
+          stream: false,
+          options: { temperature: 0.05, top_p: 0.85 },
+          messages: [
+            { role: 'system', content: judgePrompt },
+            { role: 'user', content: text.slice(0, 6500) }
+          ]
+        })
+      });
+
+      if (!resp.ok) throw new Error('Ollama HTTP ' + resp.status);
+      const data = await resp.json();
+      const content = (data.message && data.message.content ? data.message.content : '').trim();
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('Respuesta no JSON del juez');
+      const parsed = JSON.parse(jsonMatch[0]);
+      const prob = Math.max(1, Math.min(99, parseInt(parsed.ai_probability, 10)));
+      if (isNaN(prob)) throw new Error('Probabilidad inválida');
+
+      return {
+        aiProb: prob,
+        reason: parsed.reason || 'Evaluación neuronal completada.'
+      };
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderDetectorResults(res) {
+      lastAnalysisReport = res;
+      const circumference = 408;
+      const offset = circumference - (res.aiPct / 100) * circumference;
+      const circle = document.getElementById('donutCircle');
+      circle.style.strokeDashoffset = offset;
+
+      const badge = document.getElementById('verdictBadge');
+      const desc = document.getElementById('verdictDesc');
+
+      if (res.aiPct >= 62) {
+        circle.style.stroke = 'var(--ai-high)';
+        badge.textContent = 'Generado por IA (' + res.aiPct + '%)' + (res.judgeUsed ? ' · Híbrido Neuronal' : '');
+        badge.style.background = 'var(--ai-high-bg)';
+        badge.style.color = '#b91c1c';
+        desc.textContent = res.judgeUsed
+          ? 'Análisis combinado (Estilométrico + Juez Neuronal): ' + res.judgeReason
+          : 'Huella sintáctica, prosodia uniforme y perfil léxico característicos de un modelo de lenguaje.';
+      } else if (res.aiPct >= 40) {
+        circle.style.stroke = 'var(--ai-med)';
+        badge.textContent = 'Sospecha de IA / Mixto (' + res.aiPct + '%)';
+        badge.style.background = 'var(--ai-med-bg)';
+        badge.style.color = '#b45309';
+        desc.textContent = 'Se detectan pasajes con estructura sintética de LLM combinados con edición o redacción humana.';
+      } else {
+        circle.style.stroke = 'var(--human)';
+        badge.textContent = 'Redacción Humana (' + res.humanPct + '%)' + (res.judgeUsed ? ' · Híbrido Neuronal' : '');
+        badge.style.background = 'var(--human-bg)';
+        badge.style.color = '#047857';
+        desc.textContent = res.judgeUsed
+          ? 'Verificado por análisis estilométrico + juez neuronal: ' + res.judgeReason
+          : 'Irregularidad rítmica natural, baja predictibilidad y rasgos propios de autoría humana.';
+      }
+
+      const cluesBox = document.getElementById('forensicCluesBox');
+      const cluesTitle = document.getElementById('cluesTitle');
+      const cluesList = document.getElementById('cluesList');
+      cluesBox.style.display = 'block';
+
+      if (res.clues.length > 0 && res.aiPct >= 40) {
+        cluesBox.className = 'forensic-clues-box';
+        cluesTitle.textContent = 'Evidencia detectada:';
+        cluesList.innerHTML = res.clues.map(c => '<li>' + escapeHtml(c) + '</li>').join('');
+      } else {
+        cluesBox.className = 'forensic-clues-box human-clean';
+        cluesTitle.textContent = '✅ Diagnóstico estilométrico:';
+        cluesList.innerHTML = '<li>No se detectaron patrones estadísticos ni estructurales significativos de IA.</li>';
+      }
+
+      document.getElementById('scorePercent').textContent = res.aiPct + '%';
+      document.getElementById('lblAiPct').textContent = res.aiPct + '%';
+      document.getElementById('barAi').style.width = res.aiPct + '%';
+      document.getElementById('lblMixPct').textContent = res.mixPct + '%';
+      document.getElementById('barMix').style.width = res.mixPct + '%';
+      document.getElementById('lblHumanPct').textContent = res.humanPct + '%';
+      document.getElementById('barHuman').style.width = res.humanPct + '%';
+
+      document.getElementById('metricBurstiness').textContent = 'CV=' + res.burstinessRatio + ' (' + res.avgSyllables + ' síl/p)';
+      document.getElementById('subBurstiness').textContent = res.sentenceCount <= 1 ? 'Requiere 2+ oraciones' : (parseFloat(res.burstinessRatio) < 0.38 ? 'Cadencia uniforme (señal IA)' : 'Variación natural');
+      document.getElementById('metricPerplexity').textContent = 'H=' + res.normEntropy + '% | Func=' + res.funcRatio + '%';
+      document.getElementById('subPerplexity').textContent = 'Entropía y palabras funcionales';
+      document.getElementById('metricMarkers').textContent = res.markerHits + ' patrones';
+      document.getElementById('subMarkers').textContent = res.markerHits >= 2 ? 'Alta carga estructural LLM' : 'Baja carga estructural';
+      document.getElementById('metricTrigrams').textContent = res.nominalRate + '% nom / ' + res.rlhfRate + '% RLHF';
+      document.getElementById('subTrigrams').textContent = 'Abstracción y léxico neutro IA';
+
+      highlightedView.innerHTML = res.sentenceResults.map(s => {
+        let cls = 'sent-human';
+        if (s.aiProb >= 62) cls = 'sent-high';
+        else if (s.aiProb >= 40) cls = 'sent-med';
+        return '<span class="' + cls + '" title="Probabilidad IA de esta oración: ' + s.aiProb + '%">' + escapeHtml(s.text) + '</span>';
+      }).join(' ');
+
+      modeSwitch.style.display = 'flex';
+      btnExportReport.style.display = 'inline-flex';
+    }
+
+    btnAnalyze.addEventListener('click', async () => {
+      const text = inputText.value.trim();
+      if (getWords(text).length === 0) {
+        alert('Sube un documento o escribe al menos una palabra para analizar.');
+        return;
+      }
+
+      switchRightPanel('detector');
+      const mode = document.getElementById('detectorEngineSelect').value;
+      const rigorMode = document.getElementById('rigorLevel').value;
+
+      const forensicRes = analyzeTextForensicRigorous(text, rigorMode);
+
+      if (mode === 'auto') {
+        if (!isOllamaOnline) await checkOllamaConnection();
+        if (isOllamaOnline) {
+          btnAnalyze.disabled = true;
+          document.getElementById('verdictBadge').textContent = 'Auditando con Juez Neuronal...';
+          document.getElementById('verdictDesc').textContent = 'Ejecutando peritaje híbrido en ' + ollamaModelSelect.value + '...';
+          try {
+            const judge = await evaluateWithOllamaJudge(text, rigorMode);
+            const weightedAvg = Math.round((forensicRes.aiPct * 0.5) + (judge.aiProb * 0.5));
+            const peakSignal = Math.max(forensicRes.aiPct, judge.aiProb);
+            const fusedAi = rigorMode === 'strict'
+              ? Math.round((weightedAvg * 0.45) + (peakSignal * 0.55))
+              : weightedAvg;
+
+            const rem = 100 - fusedAi;
+            forensicRes.aiPct = fusedAi;
+            forensicRes.mixPct = fusedAi > 25 && fusedAi < 88 ? Math.round(rem * 0.32) : Math.round(rem * 0.10);
+            forensicRes.humanPct = Math.max(0, 100 - forensicRes.aiPct - forensicRes.mixPct);
+            forensicRes.judgeUsed = true;
+            forensicRes.judgeReason = judge.reason;
+            forensicRes.clues.unshift('Juez Neuronal (' + ollamaModelSelect.value + '): ' + judge.aiProb + '% IA — ' + judge.reason);
+          } catch (e) {
+          } finally {
+            btnAnalyze.disabled = false;
+          }
+        }
+      }
+
+      renderDetectorResults(forensicRes);
+      setViewMode('highlight');
+    });
+
+    // =========================================================================
+    btnExportReport.addEventListener('click', () => {
+      if (!lastAnalysisReport) return;
+      const r = lastAnalysisReport;
+      const lines = [
+        '====================================================',
+        'INFORME DE ANÁLISIS DE AUTORÍA (IA)',
+        '====================================================',
+        'Fecha: ' + new Date().toLocaleString(),
+        ...(currentLoadedDocName ? ['Documento: ' + currentLoadedDocName] : []),
+        'Palabras: ' + r.wordCount + ' | Oraciones: ' + r.sentenceCount,
+        'PROBABILIDAD GLOBAL DE IA: ' + r.aiPct + '%',
+        '- Burstiness (CV): ' + r.burstinessRatio + ' | Sílabas/palabra: ' + r.avgSyllables,
+        '- Entropía Léxica: ' + r.normEntropy + '% | Palabras funcionales: ' + r.funcRatio + '%',
+        '- Patrones estructurales LLM: ' + r.markerHits,
+        '- Nominalizaciones: ' + r.nominalRate + '% | Léxico RLHF: ' + r.rlhfRate + '%',
+        '----------------------------------------------------',
+        'EVIDENCIAS DETECTADAS:',
+        ...(r.clues.length ? r.clues.map(c => '* ' + c) : ['* Ninguna huella de IA significativa.']),
+        '----------------------------------------------------',
+        'DESGLOSE POR ORACIÓN:',
+        ...r.sentenceResults.map((s, i) => (i + 1) + '. [IA: ' + s.aiProb + '%] ' + s.text),
+        '===================================================='
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'informe-deteccion-ia.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+  <div class="dev-credit-badge">
+    <span class="dev-dot"></span>
+    <span>Desarrollador: Matías Albarracin</span>
+  </div>
+
+</body>
+</html>
